@@ -295,20 +295,21 @@ const DEFAULTS = {
      .../estudio.html#t=<ticket>&api=<URL da implantação pública do Apps Script>
    O ticket fica só na memória/sessionStorage desta aba e sai da barra de endereço. */
 const LINK = (() => {
-  let t = '', api = '';
+  let t = '', api = '', hub = '';
   try {
     const h = new URLSearchParams(location.hash.replace(/^#/, ''));
-    t = h.get('t') || ''; api = h.get('api') || '';
+    t = h.get('t') || ''; api = h.get('api') || ''; hub = h.get('hub') || '';
     if (t && api) {
-      sessionStorage.setItem('estudio_link', JSON.stringify({ t, api }));
+      sessionStorage.setItem('estudio_link', JSON.stringify({ t, api, hub }));
       history.replaceState(null, '', location.pathname + location.search);
     } else {
       const s = JSON.parse(sessionStorage.getItem('estudio_link') || '{}');
-      t = s.t || ''; api = s.api || '';
+      t = s.t || ''; api = s.api || ''; hub = s.hub || '';
     }
   } catch (_) {}
   if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(api)) api = '';   // só aceita endereços do Apps Script
-  return { ticket: t, api };
+  if (!/^https:\/\/script\.google\.com\//.test(hub)) hub = '';                  // idem para o endereço do Hub
+  return { ticket: t, api, hub };
 })();
 
 /* A Gemini é só a voz. Quem conduz a entrevista é o Claude, dentro do HUB. */
@@ -648,7 +649,7 @@ function renderEst(){
     h += `<h4>DOCUMENTOS GERADOS</h4><ul class="docs">` + (res.docs||[]).map(d =>
       `<li><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.nome)}</a><small>${esc(d.situacao)}</small></li>`).join('') + `</ul>`;
     (res.avisos||[]).forEach(a => { h += `<div class="aviso">⚠ ${esc(a)}</div>`; });
-    if(res.pastaUrl) h += `<div class="acoes"><a class="btn" href="${esc(res.pastaUrl)}" target="_blank" rel="noopener">Abrir pasta do processo</a></div>`;
+    if(LINK.hub) h += `<div class="acoes"><a class="btn primary" href="${esc(LINK.hub)}">Voltar ao HUB</a></div>`;
   } else if(EST.aguardando){
     h += `<div class="resumo"><b>RESUMO PARA CONFERIR</b>${esc(EST.aguardando.resumo)}</div>
       <div class="acoes"><button class="btn primary" id="estConfirmar" type="button">Confirmar bloco</button></div>`;
