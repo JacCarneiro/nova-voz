@@ -52,8 +52,11 @@ header{display:flex;align-items:center;justify-content:space-between;gap:16px;pa
 .led{width:7px;height:7px;border-radius:50%;background:var(--faint);transition:.3s}
 .live .led{background:var(--err);box-shadow:0 0 10px var(--err);animation:blink 1.4s infinite}
 @keyframes blink{50%{opacity:.35}}
-.iconbtn{all:unset;cursor:pointer;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--dim);transition:.2s}
+.iconbtn{all:unset;cursor:pointer;position:relative;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--dim);transition:.2s}
 .iconbtn:hover{color:var(--ink);border-color:rgba(var(--accent),.5)}
+.iconbtn[aria-pressed="true"]{color:rgb(var(--accent));border-color:rgba(var(--accent),.45)}
+.iconbtn.sm{width:26px;height:26px;border-radius:8px;font-size:15px;line-height:1}
+.badge{position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--pink);color:#03050d;font:600 10px var(--mono);display:grid;place-items:center;box-shadow:0 0 12px rgba(255,94,203,.6)}
 .iconbtn:focus-visible,.btn:focus-visible,.mic:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
 
 /* corpo */
@@ -128,6 +131,11 @@ main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,.8fr);gap:
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .actions{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-top:20px;flex-wrap:wrap}
 
+/* transcrição recolhida: o palco ocupa toda a largura */
+main.no-log{grid-template-columns:minmax(0,1fr)}
+main.no-log .side{display:none}
+main.no-log .stage{width:min(100%,1100px);justify-self:center}
+
 @media (max-width:900px){
   body{overflow:auto}.app{height:auto;min-height:100%}
   main{grid-template-columns:1fr}
@@ -154,6 +162,10 @@ main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,.8fr);gap:
     <div class="meta">
       <div class="chip" id="liveChip"><span class="led"></span><span id="chipTxt">OFFLINE</span></div>
       <div class="chip hide-s"><span>SESSÃO</span><span id="clock">00:00</span></div>
+      <button class="iconbtn" id="toggleLog" aria-label="Mostrar ou ocultar a transcrição" aria-pressed="true" title="Transcrição">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 10h10M7 14h6"/></svg>
+        <span class="badge hidden" id="badge">0</span>
+      </button>
       <button class="iconbtn" id="openCfg" aria-label="Configurações" title="Configurações">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
@@ -181,7 +193,9 @@ main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,.8fr);gap:
     </section>
 
     <aside class="side" aria-label="Transcrição">
-      <h2><span>TRANSCRIÇÃO AO VIVO</span><span id="count">0 TURNOS</span></h2>
+      <h2><span>TRANSCRIÇÃO AO VIVO</span>
+        <span style="display:flex;gap:12px;align-items:center"><span id="count">0 TURNOS</span>
+          <button class="iconbtn sm" id="hideLog" aria-label="Ocultar transcrição" title="Ocultar transcrição">✕</button></span></h2>
       <div id="log"><div class="empty" id="empty"><b>AGUARDANDO SINAL</b>A conversa aparece aqui em tempo real, junto com as consultas que a IA fizer ao seu sistema.</div></div>
     </aside>
   </main>
@@ -311,8 +325,28 @@ function addMsg(kind, text, cls){
   else { d.innerHTML = `<div class="lbl">${kind==='user'?'VOCÊ':'NOVA'}</div><div class="txt"></div>`; }
   d.querySelector('.txt').textContent = text || '';
   const log = $('log'); log.appendChild(d); log.scrollTop = log.scrollHeight;
-  if(kind!=='sys'){ turns++; $('count').textContent = turns+(turns===1?' TURNO':' TURNOS'); }
+  if(kind!=='sys'){
+    turns++; $('count').textContent = turns+(turns===1?' TURNO':' TURNOS');
+    if(!logOpen){ unread++; updateBadge(); }
+  }
   return d.querySelector('.txt');
+}
+
+/* painel de transcrição recolhível (a escolha fica salva no navegador) */
+let logOpen = true, unread = 0;
+try{ logOpen = localStorage.getItem('nova_log') !== '0'; }catch(_){}
+function updateBadge(){
+  const b = $('badge'); b.textContent = unread > 99 ? '99+' : unread;
+  b.classList.toggle('hidden', logOpen || !unread);
+}
+function setLogOpen(open){
+  logOpen = open; if(open) unread = 0;
+  document.querySelector('main').classList.toggle('no-log', !open);
+  const t = $('toggleLog'); t.setAttribute('aria-pressed', String(open));
+  t.title = open ? 'Ocultar transcrição' : 'Mostrar transcrição';
+  updateBadge();
+  try{ localStorage.setItem('nova_log', open ? '1' : '0'); }catch(_){}
+  if(open) setTimeout(()=>{ const l=$('log'); l.scrollTop = l.scrollHeight; }, 30);
 }
 function appendTo(el, text){ el.textContent += text; const log=$('log'); log.scrollTop = log.scrollHeight; }
 
@@ -651,6 +685,9 @@ function closeCfg(){ $('cfg').classList.add('hidden'); }
 function toggleMode(){ const t=$('cMode').value==='token'; $('gTok').classList.toggle('hidden',!t); $('gKey').classList.toggle('hidden',t); }
 const onEnd = () => endSession(false);
 
+$('toggleLog').onclick = () => setLogOpen(!logOpen);
+$('hideLog').onclick = () => setLogOpen(false);
+setLogOpen(logOpen);
 $('openCfg').onclick = openCfg; $('cClose').onclick = closeCfg; $('cMode').onchange = toggleMode; $('demo').onclick = demo;
 $('cfg').addEventListener('click', e=>{ if(e.target===$('cfg')) closeCfg(); });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeCfg(); });
