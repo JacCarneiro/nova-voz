@@ -120,6 +120,32 @@ main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,.8fr);gap:
 .empty{margin:auto;text-align:center;color:var(--faint);font-size:14px;line-height:1.7;max-width:260px}
 .empty b{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.2em;color:var(--dim);margin-bottom:8px;font-weight:500}
 
+/* porta de entrada: animação de "entrar na sala" (o clique também libera o áudio no navegador) */
+.door{position:fixed;inset:0;z-index:30;display:grid;place-items:center;
+  background:radial-gradient(900px 600px at 50% 38%,rgba(var(--accent),.16),transparent 62%),var(--bg);
+  transition:opacity .9s ease,transform .9s ease,visibility .9s}
+.door.leaving{opacity:0;transform:scale(1.08);visibility:hidden;pointer-events:none}
+.door-in{text-align:center;max-width:540px;padding:24px}
+.door-in>*{opacity:0;transform:translateY(12px);animation:doorUp .8s ease forwards}
+.door-in>:nth-child(1){animation-delay:.05s}.door-in>:nth-child(2){animation-delay:.35s}
+.door-in>:nth-child(3){animation-delay:.55s}.door-in>:nth-child(4){animation-delay:.75s}
+.door-in>:nth-child(5){animation-delay:.95s}.door-in>:nth-child(6){animation-delay:1.1s}
+@keyframes doorUp{to{opacity:1;transform:none}}
+.door-orb{position:relative;width:140px;height:140px;margin:0 auto 26px}
+.door-orb i{position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(var(--accent),.7);animation:doorRing 3.2s ease-out infinite}
+.door-orb i:nth-child(2){animation-delay:1.05s}.door-orb i:nth-child(3){animation-delay:2.1s}
+.door-orb::after{content:"";position:absolute;inset:38px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#fff,rgba(var(--accent),.95) 32%,rgba(139,92,255,.9) 78%);
+  box-shadow:0 0 56px rgba(var(--accent),.6)}
+@keyframes doorRing{0%{transform:scale(.5);opacity:.9}100%{transform:scale(1.4);opacity:0}}
+.door-eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.24em;color:var(--dim);margin-bottom:12px}
+.door h1{font-weight:500;font-size:clamp(26px,4.4vw,40px);letter-spacing:-.01em;line-height:1.18}
+.door p{color:var(--dim);margin:12px 0 26px;font-size:15.5px;line-height:1.6}
+.door small{display:block;margin-top:18px;font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--faint)}
+.app{transition:opacity 1s .3s ease,transform 1s .3s ease}
+.app.pre{opacity:0;transform:translateY(18px) scale(.985)}
+@media (prefers-reduced-motion:reduce){.door-in>*{opacity:1;transform:none}}
+
 /* painel do Estúdio (blocos, resumo, documentos) */
 .est{padding:16px 22px 14px;border-bottom:1px solid var(--line);max-height:58%;overflow:auto}
 .est h4{font-family:var(--mono);font-weight:500;font-size:10.5px;letter-spacing:.18em;color:var(--dim);margin-bottom:4px}
@@ -174,7 +200,18 @@ main.no-log .stage{width:min(100%,1100px);justify-self:center}
 <body>
 <div class="bg" id="bg"></div><div class="grid"></div><div class="scan"></div>
 
-<div class="app" id="app">
+<div class="door" id="door" role="dialog" aria-modal="true" aria-labelledby="doorT">
+  <div class="door-in">
+    <div class="door-orb" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="door-eyebrow">NOVA · ESTÚDIO DE PROCESSOS</div>
+    <h1 id="doorT">Preparando a sala…</h1>
+    <p id="doorSub">Conferindo o seu acesso à entrevista.</p>
+    <button class="btn primary" id="doorGo" type="button" disabled>Entrar na sala</button>
+    <small id="doorHint"></small>
+  </div>
+</div>
+
+<div class="app pre" id="app">
   <header>
     <div class="brand">
       <div class="logo"><i></i></div>
@@ -638,6 +675,64 @@ async function acaoDaTela(nome){
   if(!out.error) sayText(paraGemini(out.result).fala);
 }
 
+/* ---------- boas-vindas (saudação pela hora local do usuário) ---------- */
+function saudacao(){
+  const h = new Date().getHours();             // hora e fuso do próprio navegador
+  return h >= 5 && h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+}
+function fusoTxt(){
+  try{
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    return new Date().toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' }) + (tz ? ' · ' + tz.replace(/_/g, ' ') : '');
+  }catch(_){ return ''; }
+}
+function primeiroNome(){
+  const n = String((EST && EST.usuario && EST.usuario.primeiroNome) || '').trim();
+  return n && n.toLowerCase() !== 'visitante' ? n : '';
+}
+function saudacaoCompleta(){ return saudacao() + (primeiroNome() ? ', ' + primeiroNome() : '') + '! '; }
+function oQueSeraGerado(c){
+  const t = (c && c.config && c.config.tipos) || [];
+  return t.length > 1 ? 'o POP e o fluxo' : (t[0] === 'pop' ? 'o POP' : 'o fluxo');
+}
+
+/** Primeira fala da sala: boas-vindas como numa entrevista e já a pergunta atual. */
+function montarAbertura(){
+  const f = falaDe(EST);
+  const retomando = (EST.historico || []).some(h => h.papel === 'user' && !h.sis);
+  if(retomando){
+    return saudacaoCompleta() + 'Que bom ter você de volta ao Nova Estúdio. Vamos retomar de onde paramos. ' + f;
+  }
+  return saudacaoCompleta() + 'Seja bem-vindo ao Nova Estúdio. Aqui, juntos, vamos construir ' + oQueSeraGerado(EST) +
+    ' do processo ' + EST.processo + '. Vou fazer uma pergunta de cada vez e, ao final de cada bloco, leio um resumo para você confirmar. ' +
+    'Pode me interromper quando quiser. Então, vamos lá. ' + f;
+}
+
+/* ---------- porta de entrada ---------- */
+let entrou = false;
+function entrarNaSala(demoMode){
+  if(entrou) return; entrou = true;
+  $('door').classList.add('leaving');
+  $('app').classList.remove('pre');
+  setTimeout(() => { const d = $('door'); d && d.remove(); }, 1200);
+  if(demoMode) demo(); else startSession();     // o clique libera o áudio e o microfone
+}
+function preencherPorta(c){
+  const nome = primeiroNome();
+  $('doorT').textContent = saudacao() + (nome ? ', ' + nome : '');
+  $('doorSub').textContent = 'A sala da entrevista está pronta. Vamos construir ' + oQueSeraGerado(c) + ' do processo “' + c.processo + '”.';
+  $('doorHint').textContent = fusoTxt();
+  $('doorGo').disabled = false; $('doorGo').textContent = 'Entrar na sala';
+  $('doorGo').onclick = () => entrarNaSala(false);
+  $('doorGo').focus();
+}
+function portaAviso(titulo, sub, comDemo){
+  $('doorT').textContent = titulo; $('doorSub').textContent = sub; $('doorHint').textContent = fusoTxt();
+  const b = $('doorGo');
+  if(comDemo){ b.disabled = false; b.textContent = 'Ver demonstração'; b.onclick = () => entrarNaSala(true); }
+  else { b.classList.add('hidden'); }
+}
+
 /** Pede à Gemini que leia um texto exatamente como está. */
 function sayText(texto){
   if(!texto || !ws || ws.readyState !== 1 || !ready) return;
@@ -699,11 +794,9 @@ async function onMessage(ev){
   if(m.setupComplete){
     ready = true; $('start').disabled = false; setState('listening'); setCaption('Estou ouvindo. Pode falar.', true);
     addMsg('sys','Link estabelecido · canal de voz ativo','ok');
-    // abre (ou retoma) a entrevista: a Gemini lê a última fala do Claude
-    const f = EST ? falaDe(EST) : '';
-    const retomando = EST && (EST.historico||[]).some(h => h.papel === 'user' && !h.sis);
-    if(EST && EST.resultado) sayText(paraGemini(EST).fala);
-    else if(f) sayText((retomando ? 'Vamos retomar a entrevista de onde paramos. ' : 'Olá! ') + f);
+    // assim que a sala abre, a Gemini dá as boas-vindas e já faz a primeira pergunta
+    if(EST && EST.resultado) sayText(saudacaoCompleta() + paraGemini(EST).fala);
+    else if(EST) sayText(montarAbertura());
     return;
   }
   if(m.toolCall){ handleTools(m.toolCall.functionCalls||[]); return; }
@@ -819,11 +912,17 @@ $('modelTag').textContent = 'ESTÚDIO DE PROCESSOS';
 // abre a entrevista na tela assim que a página carrega (antes de conectar a voz)
 if(LINK.ticket && LINK.api){
   carregarSessao().then(c => {
-    setCaption(c.encerrada && !c.resultado ? 'Esta entrevista já foi encerrada no HUB.' :
-      'Entrevista “' + c.processo + '” carregada. Pressione “Iniciar entrevista” e converse naturalmente.', true);
-  }).catch(e => { addMsg('sys', e.message || String(e), 'err'); setCaption('Não foi possível abrir a entrevista. Volte ao HUB e clique em “Entrevistar por voz” de novo.', true); });
+    if(c.encerrada && !c.resultado){
+      portaAviso('Esta entrevista já foi encerrada', 'Volte ao Hub e abra uma nova entrevista no Estúdio.', false);
+      return;
+    }
+    setCaption('Conectando à sala…', true);
+    preencherPorta(c);
+  }).catch(e => {
+    portaAviso('Não foi possível abrir a sala', (e && e.message || String(e)) + ' Volte ao Hub e clique em “Entrevistar por voz” de novo.', false);
+  });
 } else {
-  setCaption('Abra esta página pelo botão “Entrevistar por voz” do Estúdio no HUB. Para só ver a interface, use a engrenagem → “Ver demonstração”.', true);
+  portaAviso('Sala fechada', 'Para entrevistar, abra esta página pelo botão “Entrevistar por voz” do Estúdio no Hub. Se quiser só conhecer a interface, veja a demonstração.', true);
 }
 window.addEventListener('beforeunload', ()=>{ try{ ws && ws.close(); }catch(_){} });
 </script>
