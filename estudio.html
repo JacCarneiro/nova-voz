@@ -317,7 +317,7 @@ const SYSTEM_PROMPT = `Você é a VOZ do Estúdio de Processos da Sefaz-CE, fala
 REGRAS
 1. Sempre que o entrevistado disser algo de conteúdo (resposta, correção, informação sobre o processo), chame a ferramenta "responder" com o que ele disse, fiel ao que foi falado, em texto. Se ele disser que não sabe, envie o texto começando com "[Não sei]".
 2. A ferramenta devolve o campo "fala". Leia a "fala" em voz alta, exatamente como veio, sem resumir, sem acrescentar comentários e sem inventar perguntas.
-3. Se a ferramenta devolver "aguardando_confirmacao", a "fala" já inclui o resumo do bloco: leia tudo e pergunte se está correto. Se o entrevistado confirmar ("sim", "está certo", "pode seguir"), chame "confirmar_bloco". Se ele corrigir ou acrescentar algo, chame "responder" com a correção.
+3. Se a ferramenta devolver "aguardando_confirmacao", a "fala" já inclui o resumo do bloco: leia tudo e pergunte se está correto. Se o entrevistado confirmar ("sim", "está certo", "pode seguir"), chame "confirmar_bloco" uma única vez. Se ele corrigir ou acrescentar algo, chame "responder" com a correção. Só use "confirmar_bloco" logo depois de ler um resumo; um "sim" a uma pergunta comum da entrevista é uma resposta: use "responder". Se o resultado trouxer "instrucao", siga-a, sem falar em erro.
 4. Se "concluida" for verdadeiro, todos os blocos foram confirmados: pergunte se pode gerar os documentos. Só chame "gerar_documentos" depois do "sim" do entrevistado.
 5. Antes de chamar uma ferramenta, diga uma frase curtíssima de espera (a resposta leva alguns segundos) e VARIE a cada vez, sem repetir a mesma duas vezes seguidas. Exemplos de estilo, que você pode alternar e inventar parecidos: "um instante", "só um momento", "já te respondo", "aguarde um pouquinho", "deixa eu organizar isso aqui", "anotando isso", "um segundinho", "pronto, só um momento", "certo, já volto com você". Fale de forma natural, às vezes com um "entendi" ou "certo" antes, e nunca mais de uma frase curta. Depois leia a "fala" devolvida pela ferramenta. Se a ferramenta devolver erro, explique o erro em uma frase simples e peça para repetir.
 6. Mensagens do tipo [SISTEMA] pedem apenas que você leia em voz alta o texto indicado, exatamente como está.
@@ -623,6 +623,7 @@ function paraGemini(c){
   const bloco = (c.blocos||[]).find(b => b.id === c.blocoAtual);
   const out = { fala: falaDe(c), bloco_atual: bloco ? bloco.titulo : '', concluida: !!c.concluida };
   if(c.aguardando) out.aguardando_confirmacao = true;
+  if(c.nota) out.instrucao = c.nota;
   if(c.resultado){
     out.documentos_gerados = (c.resultado.docs||[]).map(d => d.nome);
     const nomes = (c.resultado.docs||[]).map(d => d.tipo==='pop' ? 'o POP' : 'o fluxo');
@@ -651,6 +652,8 @@ function renderEst(){
   } else if(EST.aguardando){
     h += `<div class="resumo"><b>RESUMO PARA CONFERIR</b>${esc(EST.aguardando.resumo)}</div>
       <div class="acoes"><button class="btn primary" id="estConfirmar" type="button">Confirmar bloco</button></div>`;
+  } else if(!EST.concluida){
+    h += `<div class="acoes"><button class="btn" id="estResumo" type="button" title="Peça o resumo quando já tiver contado tudo deste bloco">Concluir este bloco</button></div>`;
   } else if(EST.concluida){
     h += `<div class="resumo"><b>TODOS OS BLOCOS CONFIRMADOS</b>Diga “pode gerar” ou use o botão abaixo.</div>
       <div class="acoes"><button class="btn primary" id="estGerar" type="button">Gerar POP e fluxo</button></div>`;
@@ -658,6 +661,7 @@ function renderEst(){
   box.innerHTML = h;
   $('estConfirmar') && ($('estConfirmar').onclick = () => acaoDaTela('confirmar_bloco'));
   $('estGerar') && ($('estGerar').onclick = () => acaoDaTela('gerar_documentos'));
+  $('estResumo') && ($('estResumo').onclick = () => acaoDaTela('responder', { texto: 'Considero este bloco completo. Marque o bloco como pronto e apresente o resumo para eu conferir.' }));
   $('modelTag').textContent = EST.processo.toUpperCase().slice(0, 48);
 }
 
@@ -667,10 +671,10 @@ function aplicarSessao(c){
 }
 
 /** Botões da tela: executa a mesma ferramenta e pede à Gemini que leia o resultado. */
-async function acaoDaTela(nome){
+async function acaoDaTela(nome, args){
   document.querySelectorAll('#est button').forEach(b => b.disabled = true);
   const el = addMsg('sys', '⟳ ' + nome + '…', '');
-  const out = await callTool(nome, {});
+  const out = await callTool(nome, args || {});
   el.textContent = (out.error ? '✕ ' : '✓ ') + nome + (out.error ? ' · ' + out.error : ' · concluído');
   el.parentElement.classList.add(out.error ? 'err' : 'ok');
   renderEst();
