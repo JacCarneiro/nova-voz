@@ -173,6 +173,8 @@ main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,.8fr);gap:
 .f{margin-bottom:14px}
 .f label{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;color:var(--dim);margin-bottom:6px;text-transform:uppercase}
 .f input,.f select{width:100%;padding:11px 13px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--ink);font:inherit;font-size:14px}
+.f select{color-scheme:dark}
+.f select option{background:#0a1124;color:var(--ink)}
 .f input:focus,.f select:focus{outline:2px solid rgba(var(--accent),.6);outline-offset:1px}
 .f small{display:block;margin-top:5px;color:var(--faint);font-size:12px;line-height:1.5}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -317,7 +319,7 @@ REGRAS
 2. A ferramenta devolve o campo "fala". Leia a "fala" em voz alta, exatamente como veio, sem resumir, sem acrescentar comentários e sem inventar perguntas.
 3. Se a ferramenta devolver "aguardando_confirmacao", a "fala" já inclui o resumo do bloco: leia tudo e pergunte se está correto. Se o entrevistado confirmar ("sim", "está certo", "pode seguir"), chame "confirmar_bloco". Se ele corrigir ou acrescentar algo, chame "responder" com a correção.
 4. Se "concluida" for verdadeiro, todos os blocos foram confirmados: pergunte se pode gerar os documentos. Só chame "gerar_documentos" depois do "sim" do entrevistado.
-5. Ao chamar uma ferramenta, diga antes uma frase bem curta como "um instante" (a resposta leva alguns segundos). Se a ferramenta devolver erro, explique o erro em uma frase simples e peça para repetir.
+5. Antes de chamar uma ferramenta, diga uma frase curtíssima de espera (a resposta leva alguns segundos) e VARIE a cada vez, sem repetir a mesma duas vezes seguidas. Exemplos de estilo, que você pode alternar e inventar parecidos: "um instante", "só um momento", "já te respondo", "aguarde um pouquinho", "deixa eu organizar isso aqui", "anotando isso", "um segundinho", "pronto, só um momento", "certo, já volto com você". Fale de forma natural, às vezes com um "entendi" ou "certo" antes, e nunca mais de uma frase curta. Depois leia a "fala" devolvida pela ferramenta. Se a ferramenta devolver erro, explique o erro em uma frase simples e peça para repetir.
 6. Mensagens do tipo [SISTEMA] pedem apenas que você leia em voz alta o texto indicado, exatamente como está.
 7. Fale de forma natural e calorosa, sem listas, símbolos ou markdown. Se o entrevistado interromper, pare e escute.`;
 
